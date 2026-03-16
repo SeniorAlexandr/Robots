@@ -5,6 +5,15 @@ import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.File;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 import javax.swing.JDesktopPane;
 import javax.swing.JFrame;
@@ -40,13 +49,14 @@ public class MainApplicationFrame extends JFrame
 
         setContentPane(desktopPane);
         
-        
         LogWindow logWindow = createLogWindow();
         addWindow(logWindow);
 
         GameWindow gameWindow = new GameWindow();
         gameWindow.setSize(400,  400);
         addWindow(gameWindow);
+
+        restoreWindowsData();
 
         setJMenuBar(generateMenuBar());
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
@@ -184,6 +194,7 @@ public class MainApplicationFrame extends JFrame
                 JOptionPane.QUESTION_MESSAGE
         );
         if (result == JOptionPane.YES_OPTION) {
+            saveWindowsData(desktopPane.getAllFrames());
             System.exit(0);
         }
     }
@@ -200,6 +211,61 @@ public class MainApplicationFrame extends JFrame
             | IllegalAccessException | UnsupportedLookAndFeelException e)
         {
             // just ignore
+        }
+    }
+
+    private void saveWindowsData(JInternalFrame [] frames)
+    {
+        try (FileOutputStream fos = new FileOutputStream(new File(System.getProperty("user.home"), "savedData.bin"));
+             DataOutputStream dos = new DataOutputStream(fos))
+        {
+            for (JInternalFrame frame: frames)
+            {
+                if (frame instanceof WindowStateRemember windowState)
+                {
+                    windowState.saveCondition(frame, dos);
+                }
+            }
+        }
+        catch (IOException e)
+        {
+            System.err.println("Ошибка сохранения данных об окне: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private void restoreWindowsData()
+    {
+        Map<String, WindowParameters> restoredWindows = new HashMap<>();
+        try (FileInputStream fis = new FileInputStream(new File(System.getProperty("user.home"), "savedData.bin"));
+             DataInputStream dis = new DataInputStream(fis))
+        {
+            while (true)
+            {
+                try
+                {
+                    String className = dis.readUTF();
+                    WindowParameters parameters = new WindowParameters(dis);
+                    restoredWindows.put(className, parameters);
+                }
+                catch (EOFException e)
+                {
+                    break;
+                }
+            }
+            JInternalFrame [] frames = desktopPane.getAllFrames();
+            for (JInternalFrame frame : frames)
+            {
+                if (frame instanceof WindowStateRemember windowState)
+                {
+                    windowState.restoreCondition(frame, restoredWindows);
+                }
+            }
+        }
+        catch (IOException e)
+        {
+            System.err.println("Ошибка чтения данных об окне: " + e.getMessage());
+            e.printStackTrace();
         }
     }
 }
