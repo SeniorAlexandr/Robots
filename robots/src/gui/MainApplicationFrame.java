@@ -56,6 +56,11 @@ public class MainApplicationFrame extends JFrame
         gameWindow.setSize(400,  400);
         addWindow(gameWindow);
 
+        RobotCoordinatesWindow coordsWindow = new RobotCoordinatesWindow(gameWindow.m_robotModel);
+        coordsWindow.setLocation(850, 10);
+        coordsWindow.setSize(300, 150);
+        addWindow(coordsWindow);
+
         restoreWindowsData();
 
         setJMenuBar(generateMenuBar());
